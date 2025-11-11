@@ -97,7 +97,28 @@ export function transitionHelper({ skipTransition = false, updateDOM }) {
 export function isServiceWorkerAvailable() {
   return 'serviceWorker' in navigator;
 }
- 
+
+// ✅ FIX: Fungsi untuk mendapatkan base path
+function getBasePath() {
+  // Untuk GitHub Pages: /repo-name/
+  // Untuk root domain: /
+  const pathArray = window.location.pathname.split('/');
+  
+  // Jika di localhost atau root domain
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    return '/';
+  }
+  
+  // Jika di GitHub Pages dengan subdirectory
+  // Contoh: username.github.io/repo-name/ -> pathArray[1] = 'repo-name'
+  if (pathArray[1]) {
+    return `/${pathArray[1]}/`;
+  }
+  
+  return '/';
+}
+
+// ✅ FIX: Register service worker dengan path yang benar
 export async function registerServiceWorker() {
   if (!isServiceWorkerAvailable()) {
     console.log('Service Worker API unsupported');
@@ -105,9 +126,29 @@ export async function registerServiceWorker() {
   }
  
   try {
-    const registration = await navigator.serviceWorker.register('/sw.bundle.js');
-    console.log('Service worker telah terpasang', registration);
+    const basePath = getBasePath();
+    const swPath = `${basePath}sw.bundle.js`;
+    
+    console.log('🔧 Registering Service Worker at:', swPath);
+    
+    const registration = await navigator.serviceWorker.register(swPath, {
+      scope: basePath, // Set scope sesuai base path
+    });
+    
+    console.log('✅ Service worker registered successfully:', registration);
+    
+    // Tunggu sampai service worker active
+    if (registration.installing) {
+      console.log('⏳ Service worker installing...');
+    } else if (registration.waiting) {
+      console.log('⏳ Service worker waiting...');
+    } else if (registration.active) {
+      console.log('✅ Service worker active!');
+    }
+    
+    return registration;
   } catch (error) {
-    console.log('Failed to install service worker:', error);
+    console.error('❌ Failed to register service worker:', error);
+    throw error;
   }
 }
